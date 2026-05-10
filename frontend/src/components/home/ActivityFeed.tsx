@@ -1,16 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { slideInRight } from '../../lib/animations';
 import { timeAgo } from '../../lib/utils';
-
-interface ActivityEvent {
-  id: string;
-  type: 'completed' | 'submitted' | 'posted' | 'review';
-  username: string;
-  avatar_url?: string | null;
-  detail: string;
-  timestamp: string;
-}
+import { useActivityFeed } from '../../hooks/useActivityFeed';
+import type { ActivityEvent } from '../../api/activity';
 
 // Mock events for when API doesn't return activity
 const MOCK_EVENTS: ActivityEvent[] = [
@@ -47,6 +40,7 @@ const MOCK_EVENTS: ActivityEvent[] = [
 function getActionText(type: ActivityEvent['type']) {
   switch (type) {
     case 'completed': return 'earned';
+    case 'payout': return 'received';
     case 'submitted': return 'submitted';
     case 'posted': return 'posted';
     case 'review': return 'AI Review passed for';
@@ -76,12 +70,11 @@ function EventItem({ event }: { event: ActivityEvent }) {
 }
 
 export function ActivityFeed({ events }: { events?: ActivityEvent[] }) {
-  const displayEvents = events?.length ? events.slice(0, 4) : MOCK_EVENTS;
-  const [visibleEvents, setVisibleEvents] = useState<ActivityEvent[]>(displayEvents.slice(0, 4));
-
-  useEffect(() => {
-    setVisibleEvents(displayEvents.slice(0, 4));
-  }, [events]);
+  const shouldFetch = events === undefined;
+  const { data: apiEvents, isError, isLoading } = useActivityFeed(4, shouldFetch);
+  const displayEvents = events ?? (isError ? MOCK_EVENTS : apiEvents ?? []);
+  const visibleEvents = displayEvents.slice(0, 4);
+  const showEmptyState = !isLoading && visibleEvents.length === 0;
 
   return (
     <section className="w-full border-y border-border bg-forge-900/50 py-4 overflow-hidden">
@@ -105,6 +98,11 @@ export function ActivityFeed({ events }: { events?: ActivityEvent[] }) {
               </motion.div>
             ))}
           </AnimatePresence>
+          {showEmptyState && (
+            <div className="py-3 px-3 text-sm text-text-muted">
+              No recent activity
+            </div>
+          )}
         </div>
       </div>
     </section>
